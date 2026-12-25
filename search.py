@@ -1,24 +1,10 @@
-import numpy as np 
 from embed import get_embedding
 from llm import generate_answer
+from db import collection
 
-
-THRESHOLD = 0.4
+THRESHOLD = 0.6
 
 def main():
-    chunks = [
-        "Fee payment has to be done online",
-        "The re-appear exam form must be filled by 15 March",
-        "Hostel rooms are allotted in July",
-        "Admission requires the original marksheet",
-    ]
-
-    chunks_arr = []
-    chunks_vector =[]
-    for chunk in chunks:
-        chunk_vector = get_embedding(chunk)
-        chunks_vector.append(chunk_vector)
-        chunks_arr.append(chunk)
 
     while True:
         question = input("Please Ask You Question \n")
@@ -26,17 +12,14 @@ def main():
             break
         question_vector = get_embedding(question)
 
-        result = []
-        for chunk,chunk_vector in zip(chunks_arr,chunks_vector):
-            score = np.dot(question_vector,chunk_vector)
-            result.append((score,chunk))
+        result = collection.query(query_embeddings=[question_vector],n_results=2)
 
-        result.sort(reverse=True)
-
+        documents = result["documents"][0]
+        distances = result["distances"][0]
         candidate_chunks = []
-        for score,chunk in result[:2]:
-            if(score>= THRESHOLD):
-                candidate_chunks.append(chunk)
+        for document,distance in zip(documents,distances):
+            if(distance <= THRESHOLD):
+                candidate_chunks.append(document)
         
         if(len(candidate_chunks)<=0):
             print("Answer not found")
@@ -45,3 +28,10 @@ def main():
             print(generated_answer)
 
 main()
+
+
+
+# When are hostel rooms allotted?
+# What is the hostel fee?
+# What is the capital of France?
+# exit
