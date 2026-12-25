@@ -1,9 +1,9 @@
 import numpy as np 
 from embed import get_embedding
+from llm import generate_answer
 
 
-
-
+THRESHOLD = 0.4
 
 def main():
     chunks = [
@@ -13,18 +13,35 @@ def main():
         "Admission requires the original marksheet",
     ]
 
-    question = input("Please Ask You Question \n")
-    question_vector = get_embedding(question)
-
-    result = []
+    chunks_arr = []
+    chunks_vector =[]
     for chunk in chunks:
         chunk_vector = get_embedding(chunk)
-        score = np.dot(question_vector,chunk_vector)
-        result.append((score,chunk))
+        chunks_vector.append(chunk_vector)
+        chunks_arr.append(chunk)
 
-    result.sort(reverse=True)
+    while True:
+        question = input("Please Ask You Question \n")
+        if question == 'exit':
+            break
+        question_vector = get_embedding(question)
 
-    for score,chunk in result[:2]:
-        print(round(score,2),chunk)
+        result = []
+        for chunk,chunk_vector in zip(chunks_arr,chunks_vector):
+            score = np.dot(question_vector,chunk_vector)
+            result.append((score,chunk))
+
+        result.sort(reverse=True)
+
+        candidate_chunks = []
+        for score,chunk in result[:2]:
+            if(score>= THRESHOLD):
+                candidate_chunks.append(chunk)
+        
+        if(len(candidate_chunks)<=0):
+            print("Answer not found")
+        else:
+            generated_answer = generate_answer(question,candidate_chunks)
+            print(generated_answer)
 
 main()
