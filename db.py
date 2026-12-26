@@ -1,5 +1,7 @@
 import chromadb
 from embed import get_embedding
+from loader import get_pdf_pages
+
 
 client = chromadb.PersistentClient(path="chroma_db")
 collection = client.get_or_create_collection(
@@ -7,16 +9,37 @@ collection = client.get_or_create_collection(
     configuration={"hnsw":{"space":"cosine"}}
 )
 
-chunks = [
-    "Fee payment has to be done online",
-    "The re-appear exam form must be filled by 15 March",
-    "Hostel rooms are allotted in July",
-    "Admission requires the original marksheet",
-]
+
+def chunk_text(text, size=500, overlap=100):
+    chunks = []
+    start  = 0 
+    while start < len(text):
+        chunks.append(text[start:start+size])
+        start = start + size - overlap
+    return chunks
+
+
+pdf_pages = get_pdf_pages()
+
+chunks = {}
+for chunk in pdf_pages:
+    chunks[chunk['page']] = chunk_text(chunk['text'])
+
+ids = []
+documents = []
+metadatas = []
+
+for page,page_chunk in chunks.items():
+    for i,text in enumerate(page_chunk):
+        ids.append(f"p{page}-c{i}")
+        documents.append(text)
+        metadatas.append({"page":page})
+
+
 collection.upsert(
-    ids=[f"c{i}" for i in range(len(chunks))],
-    documents=chunks,
-    embeddings=[get_embedding(c) for c in chunks]
+    ids=ids,
+    documents=documents,
+    metadatas=metadatas,
+    embeddings=[get_embedding(d) for d in documents]
 )
 
-print("Total chunks: ",collection.count())
